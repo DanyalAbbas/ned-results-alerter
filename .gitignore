@@ -1,0 +1,27 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Logs
+*.log
+
+# Netlify CLI
+.netlify/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Node (only used by Netlify Functions later)
+node_modules/
+
+# Python (scripts, optional FastAPI backend)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local poller state / snapshots
+ned_ug_state.json

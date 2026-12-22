@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Get an email when your NEDUET undergraduate result is announced.">
+  <meta name="theme-color" content="#0f8f8a">
+  <title>NED Result Alerter</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icons/monitor.svg">
+  <link rel="stylesheet" href="vendor/98.css/98.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="desktop">
+
+    <!-- Decorative desktop icons -->
+    <ul class="desktop-icons" aria-hidden="true">
+      <li class="desktop-icon">
+        <svg viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+          <rect x="3" y="3" width="26" height="18" fill="#000"/>
+          <rect x="4" y="4" width="24" height="16" fill="#c0c0c0"/>
+          <rect x="4" y="17" width="24" height="3" fill="#808080"/>
+          <rect x="6" y="6" width="20" height="10" fill="#0d6f6f"/>
+          <rect x="6" y="6" width="20" height="2" fill="#2f9a9a"/>
+          <rect x="13" y="22" width="6" height="3" fill="#808080"/>
+          <rect x="9" y="25" width="14" height="4" fill="#c0c0c0"/>
+          <rect x="9" y="27" width="14" height="2" fill="#808080"/>
+          <rect x="20" y="19" width="2" height="2" fill="#00ff00"/>
+        </svg>
+        <span>Computer</span>
+      </li>
+      <li class="desktop-icon">
+        <svg viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+          <rect x="3" y="6" width="11" height="4" fill="#d9a400"/>
+          <rect x="3" y="9" width="26" height="17" fill="#e6b800"/>
+          <rect x="5" y="11" width="22" height="13" fill="#ffd84a"/>
+          <rect x="5" y="12" width="22" height="1" fill="#fff2b3"/>
+          <rect x="3" y="24" width="26" height="2" fill="#a67c00"/>
+          <rect x="27" y="9" width="2" height="17" fill="#a67c00"/>
+        </svg>
+        <span>Documents</span>
+      </li>
+      <li class="desktop-icon">
+        <svg viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+          <rect x="4" y="4" width="24" height="24" fill="#000"/>
+          <rect x="5" y="5" width="22" height="22" fill="#2b4f9e"/>
+          <rect x="5" y="5" width="22" height="2" fill="#5f86d6"/>
+          <rect x="9" y="5" width="12" height="8" fill="#c0c0c0"/>
+          <rect x="11" y="6" width="2" height="6" fill="#404040"/>
+          <rect x="18" y="7" width="4" height="4" fill="#404040"/>
+          <rect x="8" y="17" width="16" height="10" fill="#f4f1e4"/>
+          <rect x="10" y="19" width="12" height="1" fill="#2b4f9e"/>
+          <rect x="10" y="21" width="12" height="1" fill="#2b4f9e"/>
+          <rect x="10" y="23" width="8" height="1" fill="#2b4f9e"/>
+        </svg>
+        <span>Disk</span>
+      </li>
+    </ul>
+
+    <!-- The one and only open window -->
+    <main class="window app-window" id="app-window" aria-labelledby="window-title">
+      <div class="title-bar">
+        <div class="title-bar-text">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="#ffd84a" aria-hidden="true">
+            <path d="M9 2h6v2H9zM7 4h2v2H7zm8 0h2v2h-2zM5 6h2v7H5zm12 0h2v7h-2zM3 13h2v4H3zm16 0h2v4h-2zM3 15h18v2H3zm5 3h2v2H8zm6 0h2v2h-2zm-4 2h4v2h-4z"/>
+          </svg>
+          <span id="window-title">NED Result Alerter - Setup</span>
+        </div>
+        <div class="title-bar-controls" aria-hidden="true">
+          <button type="button" aria-label="Minimize" tabindex="-1" disabled></button>
+          <button type="button" aria-label="Maximize" tabindex="-1" disabled></button>
+          <button type="button" aria-label="Close" tabindex="-1" disabled></button>
+        </div>
+      </div>
+
+      <div class="window-body app-body">
+        <div class="app-header">
+          <div class="app-icon-box" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+              <path d="M9 2h6v2H9zM7 4h2v2H7zm8 0h2v2h-2zM5 6h2v7H5zm12 0h2v7h-2zM3 13h2v4H3zm16 0h2v4h-2zM3 15h18v2H3zm5 3h2v2H8zm6 0h2v2h-2zm-4 2h4v2h-4z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="app-title" id="app-heading">NED Result Alerts</h1>
+            <p class="app-subtitle">Choose your year and discipline. We&rsquo;ll email you when NEDUET publishes that result.</p>
+          </div>
+        </div>
+
+        <form id="alert-form" novalidate autocomplete="on">
+          <div class="field-row-stacked">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email"
+                   placeholder="you@example.com" spellcheck="false" maxlength="254" required>
+          </div>
+
+          <div class="form-grid">
+            <div class="field-row-stacked">
+              <label for="year">Year</label>
+              <select id="year" name="year" required></select>
+            </div>
+            <div class="field-row-stacked">
+              <label for="discipline">Discipline</label>
+              <select id="discipline" name="discipline" required></select>
+            </div>
+          </div>
+
+          <!-- Honeypot: hidden from people, tempting to bots. Real users leave it empty. -->
+          <div class="hp-field" aria-hidden="true">
+            <label for="website">Website</label>
+            <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <p class="form-hint">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="#000080" aria-hidden="true" style="flex:0 0 auto;margin-top:1px">
+              <path d="M4 2h16v2H4zm0 18h16v2H4zM2 4h2v16H2zm18 0h2v16h-2zm-9 5h2V7h-2zm0 8h2v-6h-2z"/>
+            </svg>
+            <span>Undergraduate results only (BSc / BE). One email when your result is announced &mdash; no spam.</span>
+          </p>
+
+          <div class="error-box" id="form-error" role="alert" hidden>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M4 2h16v2H4zm0 18h16v2H4zM2 4h2v16H2zm18 0h2v16h-2zm-9 5h2V7h-2zm0 8h2v-6h-2z"/>
+            </svg>
+            <span id="error-text"></span>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="default" id="confirm-btn">Confirm</button>
+          </div>
+        </form>
+
+        <section class="success-panel" id="success-panel" aria-live="polite" hidden>
+          <div class="success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="square">
+              <path d="M4 13l5 5L20 7"/>
+            </svg>
+          </div>
+          <h2 class="success-title">Setup complete</h2>
+          <p class="success-lead" id="success-lead">You will be notified!</p>
+          <p class="success-detail">
+            We&rsquo;ll email <strong id="success-email"></strong> as soon as the
+            <strong id="success-year"></strong> result for
+            <strong id="success-discipline"></strong> is published on the NEDUET website.
+          </p>
+          <div class="dialog-actions">
+            <button type="button" class="default" id="ok-btn">OK</button>
+          </div>
+          <p class="demo-note" id="demo-note" hidden>Demo mode: nothing was sent to a server yet.</p>
+        </section>
+      </div>
+
+      <div class="status-bar app-status">
+        <p class="status-bar-field" id="status-text">Status: Ready</p>
+        <p class="status-bar-field status-right" id="status-right">Undergraduate results only</p>
+      </div>
+    </main>
+
+    <noscript>
+      <div class="window noscript-window">
+        <div class="title-bar"><div class="title-bar-text">Script required</div></div>
+        <div class="window-body"><p>Please enable JavaScript to use the NED Result Alerter.</p></div>
+      </div>
+    </noscript>
+
+    <!-- Taskbar -->
+    <footer class="taskbar">
+      <button type="button" class="start-button" id="start-button" aria-label="Start">
+        <span class="start-flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Start</span>
+      </button>
+      <span class="taskbar-divider" aria-hidden="true"></span>
+      <div class="quick-launch" aria-hidden="true">
+        <img src="assets/icons/monitor.svg" alt="" width="16" height="16">
+        <img src="assets/icons/mail.svg" alt="" width="16" height="16">
+        <img src="assets/icons/calendar.svg" alt="" width="16" height="16">
+      </div>
+      <div class="taskbar-spacer"></div>
+      <div class="taskbar-tray">
+        <img src="assets/icons/bell.svg" alt="" width="13" height="13" aria-hidden="true">
+        <time id="taskbar-clock" title="Pakistan Standard Time">--:--</time>
+      </div>
+    </footer>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/disciplines.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
