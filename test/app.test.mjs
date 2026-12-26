@@ -463,14 +463,14 @@ test("runCheck: fetch/HTTP/parse failures abort with the snapshot untouched and 
   assert.equal(sent.length, 1);
 });
 
-test("runCheck: a new semester re-notifies subscribers with the new session title", async () => {
+test("runCheck: Spring/Summer sessions do not advance year; only Fall does", async () => {
   const stores = memoryStores();
   const sent = [];
   const sendEmail = async (m) => sent.push(m);
   await subscribe(stores, "phys3@example.com", "third-year", "physics");
 
   let page = makePage({
-    links: { "Physics|Third Year": [{ href: "https://www.neduet.edu.pk/r/fall-phys-3.jpg" }] },
+    links: { "Physics|Third Year": [{ href: "https://www.neduet.edu.pk/r/fall26-phys-3.jpg" }] },
   });
   const opts = {
     env: ENV,
@@ -482,35 +482,130 @@ test("runCheck: a new semester re-notifies subscribers with the new session titl
     log: quietLog,
   };
 
-  const seed = await runCheck(opts);
-  assert.equal(seed.seeded, true);
-  assert.equal(sent.length, 0);
+  // Seed then first diff: Fall 2026 third-year result.
+  await runCheck(opts);
+  const fall26 = await runCheck(opts);
+  assert.equal(fall26.emailsSent, 1);
+  assert.match(sent[0].subject, /NEDUET result announced: Physics — Third Year \(Fall Semester Examinations 2026\)/);
 
-  // First diff run tells the subscriber about the Fall result.
-  const fall = await runCheck(opts);
-  assert.equal(fall.emailsSent, 1);
-  assert.match(sent[0].subject, /Physics — Third Year \(Fall Semester Examinations 2026\)/);
-  const seedCount = sent.length;
-  assert.equal(seedCount, 1);
-
+  // Spring 2027: same academic year — subscriber stays on third-year, no advance.
   page = makePage({
     title: "UNDERGRADUATE RESULTS (SPRING SEMESTER EXAMINATIONS 2027)",
-    links: { "Physics|Third Year": [{ href: "https://www.neduet.edu.pk/r/spring-phys-3.jpg" }] },
+    links: { "Physics|Third Year": [{ href: "https://www.neduet.edu.pk/r/spring27-phys-3.jpg" }] },
   });
-  const spring = await runCheck(opts);
-  assert.equal(spring.sessionChanged, true);
-  assert.equal(spring.emailsSent, 1);
-  assert.equal(sent.length, 2);
-  assert.match(sent[1].subject, /Physics — Third Year \(Spring Semester Examinations 2027\)/);
-  assert.ok(sent[1].html.includes("spring-phys-3.jpg"));
+  const spring27 = await runCheck(opts);
+  assert.equal(spring27.sessionChanged, true);
+  assert.equal(spring27.graduated, 0);
+  assert.equal(spring27.emailsSent, 1);
+  assert.match(sent[1].subject, /NEDUET result announced: Physics — Third Year \(Spring Semester Examinations 2027\)/);
 
   const id = subscriptionId("phys3@example.com", "third-year", "physics");
-  const notified = (await stores.getSubscriber(id)).notified;
-  assert.equal(notified.length, 2);
-  assert.ok(notified.some((k) => k.includes("spring-semester-examinations-2027")));
-  assert.ok(notified.some((k) => k.includes("fall-semester-examinations-2026")));
+  const recAfterSpring = await stores.getSubscriber(id);
+  assert.equal(recAfterSpring.year, "third-year"); // no advance on Spring
+  assert.equal(recAfterSpring.enrolledYear, undefined);
+
+  // Summer 2027: supply session — no advance. Subscriber gets the alert at current year.
+  page = makePage({
+    title: "UNDERGRADUATE RESULTS (SUMMER SESSION EXAMINATIONS 2027)",
+    links: { "Physics|Third Year": [{ href: "https://www.neduet.edu.pk/r/summer27-phys-3.jpg" }] },
+  });
+  const summer27 = await runCheck(opts);
+  assert.equal(summer27.sessionChanged, true);
+  assert.equal(summer27.graduated, 0);
+  assert.equal(summer27.emailsSent, 1);
+  assert.match(sent[2].subject, /NEDUET result announced: Physics — Third Year \(Summer Session Examinations 2027\)/);
+
+  const recAfterSummer = await stores.getSubscriber(id);
+  assert.equal(recAfterSummer.year, "third-year"); // still no advance
+
+  // Fall 2027: new academic year — subscriber advances to fourth-year.
+  page = makePage({
+    title: "UNDERGRADUATE RESULTS (FALL SEMESTER EXAMINATIONS 2027)",
+    links: { "Physics|Fourth Year": [{ href: "https://www.neduet.edu.pk/r/fall27-phys-4.jpg" }] },
+  });
+  const fall27 = await runCheck(opts);
+  assert.equal(fall27.sessionChanged, true);
+  assert.equal(fall27.emailsSent, 1);
+  assert.match(sent[3].subject, /NEDUET result announced: Physics — Fourth Year \(Fall Semester Examinations 2027\)/);
+
+  const recAfterFall27 = await stores.getSubscriber(id);
+  assert.equal(recAfterFall27.year, "fourth-year");
+  assert.equal(recAfterFall27.enrolledYear, "third-year");
 });
 
+test("runCheck: year auto-advances on Fall; fifth-year students are deactivated", async () => {
+  const stores = memoryStores();
+  const sent = [];
+  const sendEmail = async (m) => sent.push(m);
+
+  await subscribe(stores, "cs3@example.com", "third-year",  "computer-science");
+  await subscribe(stores, "cs4@example.com", "fourth-year", "computer-science");
+  await subscribe(stores, "cs5@example.com", "fifth-year",  "computer-science");
+
+  let page = makePage({
+    title: "UNDERGRADUATE RESULTS (FALL SEMESTER EXAMINATIONS 2026)",
+    links: { "Computer Science|Third Year": [{ href: "https://www.neduet.edu.pk/r/cs3-fall26.jpg" }] },
+  });
+  const opts = {
+    env: ENV,
+    stores,
+    fetchImpl: fakeFetch(() => page),
+    sendEmail,
+    now: () => FIXED_NOW,
+    sleep: async () => {},
+    log: quietLog,
+  };
+
+  await runCheck(opts); // seed
+  const fall26 = await runCheck(opts);
+  assert.equal(fall26.emailsSent, 1);
+  assert.equal(sent[0].to, "cs3@example.com");
+
+  // Spring 2027: no advance. Years unchanged.
+  page = makePage({
+    title: "UNDERGRADUATE RESULTS (SPRING SEMESTER EXAMINATIONS 2027)",
+    links: { "Computer Science|Third Year": [{ href: "https://www.neduet.edu.pk/r/cs3-spring27.jpg" }] },
+  });
+  const spring27 = await runCheck(opts);
+  assert.equal(spring27.graduated, 0);
+
+  const cs3Id = subscriptionId("cs3@example.com", "third-year",  "computer-science");
+  const cs4Id = subscriptionId("cs4@example.com", "fourth-year", "computer-science");
+  const cs5Id = subscriptionId("cs5@example.com", "fifth-year",  "computer-science");
+
+  assert.equal((await stores.getSubscriber(cs3Id)).year, "third-year");
+  assert.equal((await stores.getSubscriber(cs4Id)).year, "fourth-year");
+  assert.equal((await stores.getSubscriber(cs5Id)).year, "fifth-year");
+
+  // Fall 2027: cs3->fourth-year, cs4->fifth-year, cs5->graduated.
+  page = makePage({
+    title: "UNDERGRADUATE RESULTS (FALL SEMESTER EXAMINATIONS 2027)",
+    links: { "Computer Science|Fourth Year": [{ href: "https://www.neduet.edu.pk/r/cs4-fall27.jpg" }] },
+  });
+  const fall27 = await runCheck(opts);
+  assert.equal(fall27.sessionChanged, true);
+  assert.equal(fall27.graduated, 1);
+
+  const cs3After = await stores.getSubscriber(cs3Id);
+  const cs4After = await stores.getSubscriber(cs4Id);
+  const cs5After = await stores.getSubscriber(cs5Id);
+
+  assert.equal(cs3After.year, "fourth-year");
+  assert.equal(cs3After.enrolledYear, "third-year");
+  assert.equal(cs3After.active, true);
+
+  assert.equal(cs4After.year, "fifth-year");
+  assert.equal(cs4After.enrolledYear, "fourth-year");
+  assert.equal(cs4After.active, true);
+
+  assert.equal(cs5After.active, false);
+  assert.ok(cs5After.graduatedAt);
+
+  // cs3 (now fourth-year) gets the Fall 2027 fourth-year result.
+  assert.equal(fall27.emailsSent, 1);
+  assert.equal(sent[sent.length - 1].to, "cs3@example.com");
+  assert.match(sent[sent.length - 1].subject, /NEDUET result announced: Computer Science — Fourth Year \(Fall Semester Examinations 2027\)/);
+});
 test("runCheck: unsubscribed addresses get nothing; reactivated ones get pending alerts", async () => {
   const stores = memoryStores();
   const sent = [];

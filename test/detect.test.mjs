@@ -6,16 +6,19 @@ import path from "node:path";
 
 import { extractUndergrad } from "../netlify/functions/lib/parser.mjs";
 import {
+  advanceSubscribersForNewSession,
   applyCurrent,
   buildCurrentFromParsed,
   cellKeyFor,
   disciplineLabel,
+  nextYearId,
   normalizeKey,
   pendingDeliveries,
   prettySession,
   resolveDisciplineId,
   resolveYearId,
   seedSnapshot,
+  sessionSeason,
   slugify,
   yearLabel,
 } from "../netlify/functions/lib/detect.mjs";
@@ -46,7 +49,7 @@ test("resolveDisciplineId handles current labels, case/punctuation drift and old
   assert.equal(disciplineLabel("civil-specialization-in-urban-engg"), "Civil (Specialization in Urban Engg.)");
 });
 
-test("resolveYearId + prettySession", () => {
+test("resolveYearId + prettySession + sessionSeason", () => {
   assert.equal(resolveYearId("Fourth Year"), "fourth-year");
   assert.equal(resolveYearId("first year"), "first-year");
   assert.equal(resolveYearId("Sixth Year"), null);
@@ -54,6 +57,13 @@ test("resolveYearId + prettySession", () => {
   assert.equal(prettySession("UNDERGRADUATE RESULTS (FALL SEMESTER EXAMINATIONS 2026)"), "Fall Semester Examinations 2026");
   assert.equal(prettySession("UNDERGRADUATE RESULTS (SUMMER SESSION EXAMINATIONS 2025)"), "Summer Session Examinations 2025");
   assert.equal(prettySession(""), "");
+  // sessionSeason
+  assert.equal(sessionSeason("UNDERGRADUATE RESULTS (FALL SEMESTER EXAMINATIONS 2026)"),   "fall");
+  assert.equal(sessionSeason("UNDERGRADUATE RESULTS (SPRING SEMESTER EXAMINATIONS 2027)"), "spring");
+  assert.equal(sessionSeason("UNDERGRADUATE RESULTS (SUMMER SESSION EXAMINATIONS 2025)"),  "summer");
+  assert.equal(sessionSeason("UNDERGRADUATE RESULTS (WINTER SESSION EXAMINATIONS 2025)"),  "winter");
+  assert.equal(sessionSeason("UNDERGRADUATE RESULTS (SOME OTHER SESSION 2025)"),           "unknown");
+  assert.equal(sessionSeason(""),                                                           "unknown");
 });
 
 test("buildCurrentFromParsed recognizes all fixture links and groups cells", () => {
@@ -178,4 +188,64 @@ test("pendingDeliveries picks active, un-notified subscribers for current-sessio
   assert.equal(pending[0].cellKey, key);
   assert.equal(pending[0].cell.url, "https://www.neduet.edu.pk/r/phys-3.jpg");
   assert.equal(pending[0].sessionTitle, current.sessionTitle);
+});
+
+test("nextYearId returns the next year in catalog order and null at the end", () => {
+  assert.equal(nextYearId("first-year"), "second-year");
+  assert.equal(nextYearId("second-year"), "third-year");
+  assert.equal(nextYearId("third-year"), "fourth-year");
+  assert.equal(nextYearId("fourth-year"), "fifth-year");
+  assert.equal(nextYearId("fifth-year"), null);
+  assert.equal(nextYearId("not-a-year"), null);
+});
+
+test("advanceSubscribersForNewSession advances active subscribers and deactivates fifth-year", () => {
+  const now = "2027-06-01T10:00:00.000Z";
+  const subscribers = [
+    { id: "a", email: "a@example.com", discipline: "physics", year: "first-year",  active: true,  notified: [] },
+    { id: "b", email: "b@example.com", discipline: "physics", year: "second-year", active: true,  notified: [] },
+    { id: "c", email: "c@example.com", discipline: "physics", year: "third-year",  active: true,  notified: [] },
+    { id: "d", email: "d@example.com", discipline: "physics", year: "fourth-year", active: true,  notified: [] },
+    { id: "e", email: "e@example.com", discipline: "physics", year: "fifth-year",  active: true,  notified: [] },
+    { id: "f", email: "f@example.com", discipline: "physics", year: "third-year",  active: false, notified: [] },
+  ];
+
+  const { updated, graduated } = advanceSubscribersForNewSession(subscribers, now);
+
+  // 5 active subscribers → 5 updated records (f is inactive, skipped).
+  assert.equal(updated.length, 5);
+  // Only the fifth-year subscriber graduates.
+  assert.equal(graduated.length, 1);
+  assert.equal(graduated[0].id, "e");
+  assert.equal(graduated[0].active, false);
+  assert.equal(graduated[0].graduatedAt, now);
+
+  const byId = Object.fromEntries(updated.map((r) => [r.id, r]));
+  assert.equal(byId.a.year, "second-year");
+  assert.equal(byId.b.year, "third-year");
+  assert.equal(byId.c.year, "fourth-year");
+  assert.equal(byId.d.year, "fifth-year");
+  assert.equal(byId.e.year, "fifth-year");   // unchanged on the record (just deactivated)
+  assert.equal(byId.e.active, false);
+
+  // enrolledYear is set to the year they had when advance first ran.
+  assert.equal(byId.a.enrolledYear, "first-year");
+  assert.equal(byId.c.enrolledYear, "third-year");
+});
+
+test("advanceSubscribersForNewSession preserves enrolledYear on second advance", () => {
+  const now = "2027-12-01T10:00:00.000Z";
+  // Subscriber already advanced once: enrolledYear was set at that point.
+  const sub = { id: "x", email: "x@example.com", discipline: "computer-science", year: "second-year", enrolledYear: "first-year", active: true, notified: [] };
+  const { updated } = advanceSubscribersForNewSession([sub], now);
+  assert.equal(updated[0].year, "third-year");
+  assert.equal(updated[0].enrolledYear, "first-year"); // must not be overwritten
+});
+
+test("advanceSubscribersForNewSession handles empty and inactive-only lists", () => {
+  assert.deepEqual(advanceSubscribersForNewSession([], "now"), { updated: [], graduated: [] });
+  assert.deepEqual(advanceSubscribersForNewSession(null, "now"), { updated: [], graduated: [] });
+  const inactive = { id: "z", email: "z@example.com", discipline: "physics", year: "second-year", active: false, notified: [] };
+  const result = advanceSubscribersForNewSession([inactive], "now");
+  assert.deepEqual(result, { updated: [], graduated: [] });
 });

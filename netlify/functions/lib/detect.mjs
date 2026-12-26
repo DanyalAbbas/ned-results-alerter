@@ -120,6 +120,27 @@ export function prettySession(title) {
     .join(" ");
 }
 
+/**
+ * Extract the season from a session title.
+ * Returns "fall", "spring", "summer", or "unknown".
+ * Used to decide whether to advance subscriber years: only a Fall session starts
+ * a new academic year at NEDUET (Fall → Spring is one academic year; advancing on
+ * every session change would bump students twice per year).
+ *
+ * Examples:
+ *   "UNDERGRADUATE RESULTS (FALL SEMESTER EXAMINATIONS 2026)"   -> "fall"
+ *   "UNDERGRADUATE RESULTS (SPRING SEMESTER EXAMINATIONS 2027)" -> "spring"
+ *   "UNDERGRADUATE RESULTS (SUMMER SESSION EXAMINATIONS 2025)"  -> "summer"
+ */
+export function sessionSeason(title) {
+  const upper = String(title || "").toUpperCase();
+  if (upper.includes("FALL"))   return "fall";
+  if (upper.includes("SPRING")) return "spring";
+  if (upper.includes("SUMMER")) return "summer";
+  if (upper.includes("WINTER")) return "winter";
+  return "unknown";
+}
+
 /* ---------------- Current parse -> cells & links ---------------- */
 
 /**
@@ -175,6 +196,7 @@ export function emptyState() {
     version: 1,
     sessionTitle: "",
     sessionKey: "",
+    sessionSeason: "unknown",
     seededAt: null,
     lastCheckedAt: null,
     cells: {},
@@ -187,6 +209,7 @@ export function seedSnapshot(current, now) {
   const state = emptyState();
   state.sessionTitle = current.sessionTitle;
   state.sessionKey = current.sessionKey;
+  state.sessionSeason = sessionSeason(current.sessionTitle);
   state.seededAt = now;
   state.lastCheckedAt = now;
 
@@ -227,6 +250,7 @@ export function applyCurrent(prev, current, now) {
   const sessionChanged = Boolean(state.sessionKey && state.sessionKey !== current.sessionKey);
   state.sessionTitle = current.sessionTitle;
   state.sessionKey = current.sessionKey;
+  state.sessionSeason = sessionSeason(current.sessionTitle);
   state.lastCheckedAt = now;
 
   const newCellSet = new Set();
@@ -276,6 +300,7 @@ export function applyCurrent(prev, current, now) {
     newCellKeys: [...newCellSet],
     newLinks,
     sessionChanged,
+    sessionSeason: state.sessionSeason,
   };
 }
 
@@ -305,6 +330,62 @@ export function pendingDeliveries(state, subscribers) {
   // Stable order: oldest subscriptions first.
   pending.sort((a, b) => String(a.subscriber.createdAt || "").localeCompare(String(b.subscriber.createdAt || "")));
   return pending;
+}
+
+/* ---------------- Year advancement across semesters ---------------- */
+
+/**
+ * Ordered list of year ids, matching CATALOG.years order.
+ * Used to compute the next year when a new semester is detected.
+ */
+const YEAR_ORDER = CATALOG.years.map((y) => y.id);
+
+/**
+ * Return the next year id after `yearId`, or null if already at the last year (graduated).
+ */
+export function nextYearId(yearId) {
+  const idx = YEAR_ORDER.indexOf(yearId);
+  if (idx === -1 || idx >= YEAR_ORDER.length - 1) return null;
+  return YEAR_ORDER[idx + 1];
+}
+
+/**
+ * Advance active subscribers by one year when a new semester has started.
+ *
+ * Rules:
+ *   - Only active subscribers are advanced.
+ *   - `enrolledYear` is set once on the first advance (captures the year the user signed up for).
+ *   - `year` moves to the next catalog year.
+ *   - Subscribers at the last year (Fifth Year) are deactivated — they have graduated.
+ *   - Subscribers whose current year is not in the catalog are left unchanged.
+ *
+ * Returns `{ updated: [record], graduated: [record] }`.
+ *   `updated`   — records that were modified and must be persisted by the caller.
+ *   `graduated` — subset of updated that were deactivated.
+ */
+export function advanceSubscribersForNewSession(subscribers, now) {
+  const updated = [];
+  const graduated = [];
+
+  for (const sub of subscribers || []) {
+    if (!sub || !sub.active) continue;
+
+    const next = nextYearId(sub.year);
+
+    // Preserve the original year they enrolled for.
+    const enrolledYear = sub.enrolledYear || sub.year;
+
+    if (next === null) {
+      // Fifth-year student has completed their programme — deactivate.
+      const record = { ...sub, enrolledYear, active: false, graduatedAt: now };
+      updated.push(record);
+      graduated.push(record);
+    } else {
+      updated.push({ ...sub, enrolledYear, year: next });
+    }
+  }
+
+  return { updated, graduated };
 }
 
 export { CATALOG };

@@ -11,6 +11,7 @@ import {
   isValidYear,
   pendingDeliveries,
   applyCurrent,
+  advanceSubscribersForNewSession,
   buildCurrentFromParsed,
   disciplineLabel,
   seedSnapshot,
@@ -392,7 +393,28 @@ export async function runCheck({
   const next = merged.state;
   await stores.setState(next);
 
-  // 5) Email active subscribers with pending cells.
+  // 5) If a new Fall semester started, advance every active subscriber's year by one.
+  //    Spring and Summer sessions belong to the same academic year — no advance.
+  //    Summer is a supply/improvement session; students are notified at their current
+  //    year with no counter change.
+  //    Fifth-year students entering a new Fall are deactivated (graduated).
+  //    Persist all changes before sending so a crash mid-batch leaves no stale years.
+  let graduatedCount = 0;
+  if (merged.sessionChanged && merged.sessionSeason === "fall") {
+    const allSubs = await stores.listSubscribers();
+    const { updated, graduated } = advanceSubscribersForNewSession(allSubs, now());
+    for (const record of updated) {
+      await stores.saveSubscriber(record);
+    }
+    graduatedCount = graduated.length;
+    if (log && typeof log.log === "function" && updated.length > 0) {
+      log.log(
+        `check-results: new Fall session — advanced ${updated.length - graduatedCount} subscriber(s), deactivated ${graduatedCount} graduated subscriber(s).`
+      );
+    }
+  }
+
+  // 6) Email active subscribers with pending cells.
   const subscribers = await stores.listSubscribers();
   const pending = pendingDeliveries(next, subscribers);
 
@@ -471,6 +493,7 @@ export async function runCheck({
     emailsSent,
     failed,
     skippedForDeadline,
+    graduated: graduatedCount,
     unknownLinks: current.unknown.length,
     lastError,
   };
